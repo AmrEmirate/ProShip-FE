@@ -80,6 +80,12 @@ export const proshipApi = {
   // Wallet
   getWallet: (customerId: string) => fetchApi(`/wallet/${customerId}`),
 
+  topupWallet: (customerId: string, amount: number, paymentMethod: string = 'QRIS') =>
+    fetchApi('/wallet/topup', {
+      method: 'POST',
+      body: JSON.stringify({ customerId, amount, paymentMethod }),
+    }),
+
   // AI Autonomous Dispute
   chatAiDispute: (payload: {
     message: string;

@@ -8,8 +8,12 @@ import { proshipApi } from '@/lib/api';
 export default function DompetNasabahPage() {
   const [walletData, setWalletData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [topupModal, setTopupModal] = useState(false);
+  const [topupAmount, setTopupAmount] = useState(50000);
+  const [topupLoading, setTopupLoading] = useState(false);
+  const [topupSuccess, setTopupSuccess] = useState<string | null>(null);
 
-  useEffect(() => {
+  const fetchWallet = () => {
     proshipApi
       .getWallet('CUS-00125')
       .then((res) => {
@@ -17,7 +21,30 @@ export default function DompetNasabahPage() {
       })
       .catch((err) => console.error(err))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    fetchWallet();
   }, []);
+
+  const handleExecuteTopup = async () => {
+    setTopupLoading(true);
+    try {
+      const res = await proshipApi.topupWallet('CUS-00125', topupAmount);
+      if (res.success) {
+        setTopupSuccess(res.message);
+        fetchWallet();
+        setTimeout(() => {
+          setTopupModal(false);
+          setTopupSuccess(null);
+        }, 1500);
+      }
+    } catch (err: any) {
+      alert(err.message || 'Gagal melakukan top up');
+    } finally {
+      setTopupLoading(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#f8f9ff] flex flex-col">
@@ -68,13 +95,24 @@ export default function DompetNasabahPage() {
                 Didukung fitur Split Payment (Kombinasi Saldo + QRIS / VA)
               </span>
 
-              <Link
-                href="/"
-                className="bg-[#ad3300] hover:bg-[#842500] text-white font-bold text-xs px-5 py-2.5 rounded-xl transition-all shadow-md flex items-center gap-1.5 active:scale-95"
-              >
-                <span className="material-symbols-outlined text-[18px]">local_shipping</span>
-                <span>Gunakan Saldo untuk Kirim Paket</span>
-              </Link>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTopupModal(true)}
+                  className="bg-white/10 hover:bg-white/20 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all border border-white/20 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[18px]">add_circle</span>
+                  <span>Top Up Saldo</span>
+                </button>
+
+                <Link
+                  href="/"
+                  className="bg-[#ad3300] hover:bg-[#842500] text-white font-bold text-xs px-5 py-2.5 rounded-xl transition-all shadow-md flex items-center gap-1.5 active:scale-95"
+                >
+                  <span className="material-symbols-outlined text-[18px]">local_shipping</span>
+                  <span>Gunakan Saldo untuk Kirim Paket</span>
+                </Link>
+              </div>
             </div>
           </div>
 
@@ -197,6 +235,89 @@ export default function DompetNasabahPage() {
               )}
             </div>
           </div>
+
+          {/* Top Up Simulation Modal */}
+          {topupModal && (
+            <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[#cbd5e1] space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-[#f1f5f9]">
+                  <div className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-[#ff642d] text-[24px]">
+                      account_balance_wallet
+                    </span>
+                    <h3 className="font-headline font-bold text-base text-[#00183b]">
+                      Top Up Saldo E-Wallet Proship
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTopupModal(false)}
+                    className="text-[#94a3b8] hover:text-[#00183b]"
+                  >
+                    <span className="material-symbols-outlined">close</span>
+                  </button>
+                </div>
+
+                <div className="bg-[#fffbeb] p-3 rounded-xl border border-[#f59e0b]/30 text-xs text-[#92400e]">
+                  Saldo top-up bersifat non-withdrawable dan otomatis menjadi pengurang ongkir pengiriman berikutnya.
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-[#64748b] block mb-2">
+                    Pilih Nominal Top Up:
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[20000, 50000, 100000].map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() => setTopupAmount(amt)}
+                        className={`py-2 rounded-lg font-mono-code text-xs font-bold border transition-all ${
+                          topupAmount === amt
+                            ? 'bg-[#00183b] text-white border-[#00183b]'
+                            : 'bg-[#f8f9ff] text-[#00183b] border-[#cbd5e1] hover:bg-[#eff4ff]'
+                        }`}
+                      >
+                        Rp {amt.toLocaleString('id-ID')}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {topupSuccess && (
+                  <div className="p-3 bg-[#10b981]/10 text-[#047857] text-xs font-bold rounded-xl border border-[#10b981]/20 flex items-center gap-2">
+                    <span className="material-symbols-outlined text-[18px]">check_circle</span>
+                    <span>{topupSuccess}</span>
+                  </div>
+                )}
+
+                <div className="pt-2 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setTopupModal(false)}
+                    className="flex-1 py-2.5 border border-[#cbd5e1] rounded-xl text-xs font-bold text-[#64748b] hover:bg-[#f8f9ff]"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    disabled={topupLoading}
+                    onClick={handleExecuteTopup}
+                    className="flex-1 py-2.5 bg-[#ad3300] hover:bg-[#842500] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-md disabled:opacity-50"
+                  >
+                    {topupLoading ? (
+                      <span className="animate-spin material-symbols-outlined text-[16px]">
+                        progress_activity
+                      </span>
+                    ) : (
+                      <span className="material-symbols-outlined text-[16px]">qr_code_2</span>
+                    )}
+                    <span>Bayar via QRIS</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </main>
     </div>
