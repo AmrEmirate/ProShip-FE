@@ -4,22 +4,23 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Navbar from '@/components/Navbar';
 import { proshipApi } from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
 
 export default function OrderBaruPage() {
   const router = useRouter();
+  const { customer, refreshCustomer, openAuthModal } = useAuth();
   const [loading, setLoading] = useState(false);
   const [pieces, setPieces] = useState(1);
   const [weightCategory, setWeightCategory] = useState<string>('BOX_INDOMIE');
   const [useWallet, setUseWallet] = useState(true);
-  const [walletBalance, setWalletBalance] = useState(45000);
 
-  // Form State
-  const [senderName, setSenderName] = useState('Bpk. Haryanto');
-  const [senderPhone, setSenderPhone] = useState('0812-8900-1120');
-  const [senderAddress, setSenderAddress] = useState('Jl. Kemang Raya No. 12, RT 04/RW 02, Mampang Prapatan, Jaksel');
-  const [recipientName, setRecipientName] = useState('Ibu Siti Rahmawati');
-  const [recipientPhone, setRecipientPhone] = useState('0813-7722-9901');
-  const [recipientAddress, setRecipientAddress] = useState('Jl. Riau No. 45, Coblong, Kota Bandung');
+  // Form State (Clean production inputs)
+  const [senderName, setSenderName] = useState('');
+  const [senderPhone, setSenderPhone] = useState('');
+  const [senderAddress, setSenderAddress] = useState('');
+  const [recipientName, setRecipientName] = useState('');
+  const [recipientPhone, setRecipientPhone] = useState('');
+  const [recipientAddress, setRecipientAddress] = useState('');
   const [recipientCity, setRecipientCity] = useState('Kota Bandung');
 
   // Quotes & Estimation State
@@ -32,12 +33,21 @@ export default function OrderBaruPage() {
   const [selectedCourier, setSelectedCourier] = useState<any>(null);
   const [aiCameraActive, setAiCameraActive] = useState(false);
 
+  // Autofill sender details when customer logs in
+  useEffect(() => {
+    if (customer) {
+      if (!senderName && customer.fullName) setSenderName(customer.fullName);
+      if (!senderPhone && customer.phone) setSenderPhone(customer.phone);
+      if (!senderAddress && customer.addresses && customer.addresses.length > 0) {
+        const def = customer.addresses.find((a: any) => a.isDefault) || customer.addresses[0];
+        setSenderAddress(def.fullAddress);
+      }
+    }
+  }, [customer]);
+
   // Fetch initial quotes
   useEffect(() => {
     fetchQuotes(weightCategory, pieces);
-    proshipApi.getWallet('CUS-00125').then((res) => {
-      if (res.wallet) setWalletBalance(res.wallet.activeBalance);
-    }).catch(() => {});
   }, []);
 
   const fetchQuotes = async (cat: string, pCount: number) => {
@@ -78,22 +88,32 @@ export default function OrderBaruPage() {
   };
 
   // Pricing calculations
+  const walletBalance = customer?.walletBalance || 0;
   const basePrice = selectedCourier ? selectedCourier.price : 42000;
   const walletDeduction = useWallet ? Math.min(walletBalance, basePrice) : 0;
   const finalPayable = Math.max(0, basePrice - walletDeduction);
 
   const handleSubmitOrder = async () => {
+    if (!senderName.trim() || !senderPhone.trim() || !senderAddress.trim()) {
+      alert('Mohon lengkapi data pengirim (Nama, No. WhatsApp, dan Alamat Penjemputan)');
+      return;
+    }
+    if (!recipientName.trim() || !recipientPhone.trim() || !recipientAddress.trim()) {
+      alert('Mohon lengkapi data penerima (Nama, No. WhatsApp, dan Alamat Tujuan)');
+      return;
+    }
+
     setLoading(true);
     try {
       const orderPayload = {
-        customerId: 'CUS-00125',
-        senderName,
-        senderPhone,
-        senderAddress,
-        recipientName,
-        recipientPhone,
-        recipientAddress,
-        recipientCity,
+        customerId: customer?.customerId || undefined,
+        senderName: senderName.trim(),
+        senderPhone: senderPhone.trim(),
+        senderAddress: senderAddress.trim(),
+        recipientName: recipientName.trim(),
+        recipientPhone: recipientPhone.trim(),
+        recipientAddress: recipientAddress.trim(),
+        recipientCity: recipientCity.trim() || 'Kota Bandung',
         totalPieces: pieces,
         estimatedWeight: estimation.chargeableWeight,
         weightCategory,
@@ -105,6 +125,7 @@ export default function OrderBaruPage() {
 
       const res = await proshipApi.createOrder(orderPayload);
       if (res.success) {
+        if (customer) refreshCustomer();
         router.push(`/resi-digital?resi=${res.order.proshipResi}`);
       }
     } catch (err: any) {
@@ -172,19 +193,69 @@ export default function OrderBaruPage() {
                 <div className="absolute -left-6 top-1 w-3.5 h-3.5 rounded-full bg-[#00183b] flex items-center justify-center">
                   <div className="w-1.5 h-1.5 rounded-full bg-white"></div>
                 </div>
-                <div className="bg-[#f8fafc] p-3 rounded-lg border border-[#e2e8f0]">
+                <div className="bg-[#f8fafc] p-3 rounded-lg border border-[#e2e8f0] space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#0f172a]">
-                      Rumah (Pengirim) - CUS-00125
+                    <span className="text-xs font-bold text-[#0f172a] flex items-center gap-1.5">
+                      <span>Titik Penjemputan (Pengirim)</span>
+                      {customer && (
+                        <span className="text-[10px] font-mono-code bg-[#dce9ff] text-[#00183b] px-1.5 py-0.5 rounded font-bold">
+                          {customer.customerId}
+                        </span>
+                      )}
                     </span>
-                    <span className="text-[10px] font-mono-code bg-[#dce9ff] text-[#00183b] px-1.5 py-0.5 rounded">
-                      Tersimpan
-                    </span>
+                    {!customer ? (
+                      <button
+                        type="button"
+                        onClick={openAuthModal}
+                        className="text-[11px] text-[#ff642d] hover:text-[#ad3300] font-bold flex items-center gap-0.5"
+                      >
+                        <span className="material-symbols-outlined text-[14px]">login</span>
+                        <span>Masuk via WA</span>
+                      </button>
+                    ) : customer.addresses && customer.addresses.length > 0 ? (
+                      <div className="relative">
+                        <select
+                          className="text-[11px] font-medium bg-white border border-[#cbd5e1] rounded px-1.5 py-0.5 text-[#00183b] outline-none"
+                          onChange={(e) => {
+                            const addr = customer.addresses?.find((a: any) => a.id === e.target.value);
+                            if (addr) setSenderAddress(addr.fullAddress);
+                          }}
+                          defaultValue=""
+                        >
+                          <option value="" disabled>Pilih Alamat Tersimpan...</option>
+                          {customer.addresses.map((a: any) => (
+                            <option key={a.id} value={a.id}>
+                              {a.label} ({a.recipientName})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ) : null}
                   </div>
-                  <p className="text-xs text-[#475569] mt-1">{senderAddress}</p>
-                  <p className="font-mono-code text-[11px] text-[#94a3b8] mt-0.5">
-                    {senderPhone} ({senderName})
-                  </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      className="border border-[#cbd5e1] bg-white rounded-lg px-2.5 py-1.5 text-xs text-[#0f172a] focus:ring-2 focus:ring-[#0f2d59] outline-none"
+                      placeholder="Nama Lengkap Pengirim *"
+                      value={senderName}
+                      onChange={(e) => setSenderName(e.target.value)}
+                    />
+                    <input
+                      type="tel"
+                      className="border border-[#cbd5e1] bg-white rounded-lg px-2.5 py-1.5 text-xs text-[#0f172a] focus:ring-2 focus:ring-[#0f2d59] outline-none font-mono-code"
+                      placeholder="No. WhatsApp Pengirim (08xx) *"
+                      value={senderPhone}
+                      onChange={(e) => setSenderPhone(e.target.value)}
+                    />
+                  </div>
+                  <input
+                    type="text"
+                    className="w-full border border-[#cbd5e1] bg-white rounded-lg px-2.5 py-1.5 text-xs text-[#0f172a] focus:ring-2 focus:ring-[#0f2d59] outline-none"
+                    placeholder="Alamat Lengkap Penjemputan Paket (Jalan, RT/RW, Patokan) *"
+                    value={senderAddress}
+                    onChange={(e) => setSenderAddress(e.target.value)}
+                  />
                 </div>
               </div>
 

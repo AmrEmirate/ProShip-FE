@@ -4,8 +4,10 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import { proshipApi } from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
 
 export default function DompetNasabahPage() {
+  const { customer, openAuthModal, refreshCustomer } = useAuth();
   const [walletData, setWalletData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [topupModal, setTopupModal] = useState(false);
@@ -14,8 +16,14 @@ export default function DompetNasabahPage() {
   const [topupSuccess, setTopupSuccess] = useState<string | null>(null);
 
   const fetchWallet = () => {
+    if (!customer?.customerId && !customer?.phone) {
+      setLoading(false);
+      setWalletData(null);
+      return;
+    }
+    setLoading(true);
     proshipApi
-      .getWallet('CUS-00125')
+      .getWallet(customer.customerId || customer.phone)
       .then((res) => {
         if (res.wallet) setWalletData(res.wallet);
       })
@@ -25,15 +33,20 @@ export default function DompetNasabahPage() {
 
   useEffect(() => {
     fetchWallet();
-  }, []);
+  }, [customer]);
 
   const handleExecuteTopup = async () => {
+    if (!customer) {
+      openAuthModal();
+      return;
+    }
     setTopupLoading(true);
     try {
-      const res = await proshipApi.topupWallet('CUS-00125', topupAmount);
+      const res = await proshipApi.topupWallet(customer.customerId, topupAmount);
       if (res.success) {
         setTopupSuccess(res.message);
         fetchWallet();
+        refreshCustomer();
         setTimeout(() => {
           setTopupModal(false);
           setTopupSuccess(null);
@@ -52,6 +65,25 @@ export default function DompetNasabahPage() {
 
       <main className="flex-1 max-w-4xl mx-auto w-full pt-20 pb-28 px-4 sm:px-6">
         <div className="flex flex-col space-y-4">
+          {!customer && (
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-amber-900 shadow-xs">
+              <div className="flex items-center gap-2.5">
+                <span className="material-symbols-outlined text-amber-600 text-[22px]">info</span>
+                <div>
+                  <span className="text-xs font-bold block">Anda belum masuk ke akun Proship</span>
+                  <span className="text-[11px] text-amber-700">Masuk dengan nomor WhatsApp Anda untuk melihat riwayat saldo dan cashback pengembalian dana.</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={openAuthModal}
+                className="bg-[#00183b] text-white px-3.5 py-1.5 rounded-lg text-xs font-bold shrink-0 hover:bg-[#0f2d59] transition-colors"
+              >
+                Masuk via WhatsApp
+              </button>
+            </div>
+          )}
+
           {/* PRIMARY E-WALLET ACTIVE CARD */}
           <div className="bg-[#0f2d59] text-white rounded-2xl p-5 sm:p-7 shadow-lg relative overflow-hidden space-y-4">
             <div className="absolute -right-8 -top-8 w-40 h-40 bg-[#ff642d]/10 rounded-full blur-2xl pointer-events-none"></div>
@@ -66,7 +98,7 @@ export default function DompetNasabahPage() {
                     Dompet Saldo Nasabah (E-Wallet Proship)
                   </span>
                   <span className="text-[11px] text-[#7c95c8]">
-                    {walletData?.customerName || 'Bpk. Haryanto'} • {walletData?.customerId || 'CUS-00125'}
+                    {walletData?.customerName || customer?.fullName || 'Tamu Proship'} • {walletData?.customerId || customer?.customerId || 'Belum Masuk'}
                   </span>
                 </div>
               </div>

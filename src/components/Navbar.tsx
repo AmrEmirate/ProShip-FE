@@ -2,27 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState, useEffect } from 'react';
-import { proshipApi } from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
 
 export default function Navbar() {
   const pathname = usePathname();
-  const [walletBalance, setWalletBalance] = useState<number>(45000);
-  const [customerName, setCustomerName] = useState<string>('Bpk. Haryanto');
-
-  useEffect(() => {
-    proshipApi
-      .getWallet('CUS-00125')
-      .then((res) => {
-        if (res.wallet) {
-          setWalletBalance(res.wallet.activeBalance);
-          setCustomerName(res.wallet.customerName);
-        }
-      })
-      .catch(() => {
-        // Fallback default
-      });
-  }, []);
+  const { customer, openAuthModal, logout } = useAuth();
 
   const navItems = [
     { label: 'Order Baru', path: '/', icon: 'local_shipping' },
@@ -58,9 +42,20 @@ export default function Navbar() {
               </div>
             </Link>
 
-            <span className="hidden sm:inline-flex items-center font-mono-code text-[11px] bg-[#dce9ff] text-[#00183b] px-2 py-0.5 rounded font-bold">
-              CUS-00125
-            </span>
+            {customer ? (
+              <div className="hidden sm:flex items-center gap-1.5 bg-[#dce9ff] text-[#00183b] px-2.5 py-1 rounded-lg">
+                <span className="font-mono-code text-[11px] font-bold">
+                  {customer.customerId}
+                </span>
+                <span className="text-[11px] font-semibold text-[#1e293b] truncate max-w-[120px]">
+                  ({customer.fullName})
+                </span>
+              </div>
+            ) : (
+              <span className="hidden sm:inline-flex items-center font-mono-code text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-medium">
+                Tamu / Belum Masuk
+              </span>
+            )}
           </div>
 
           {/* Desktop Nav Links */}
@@ -84,7 +79,7 @@ export default function Navbar() {
             })}
           </nav>
 
-          {/* Right Utilities: Wallet Pill & POS Link */}
+          {/* Right Utilities: Wallet Pill, Auth Button, POS Link */}
           <div className="flex items-center gap-2 shrink-0">
             {/* E-Wallet Active Pill */}
             <Link
@@ -100,10 +95,32 @@ export default function Navbar() {
                   Saldo E-Wallet
                 </span>
                 <span className="font-mono-code text-xs font-bold text-white leading-tight">
-                  Rp {walletBalance.toLocaleString('id-ID')}
+                  Rp {(customer?.walletBalance || 0).toLocaleString('id-ID')}
                 </span>
               </div>
             </Link>
+
+            {/* Auth Button */}
+            {customer ? (
+              <button
+                type="button"
+                onClick={logout}
+                title="Keluar Akun"
+                className="hidden sm:flex items-center gap-1 bg-white hover:bg-red-50 text-slate-700 hover:text-red-600 px-2 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 transition-colors"
+              >
+                <span className="material-symbols-outlined text-[16px]">logout</span>
+                <span className="text-[11px]">Keluar</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={openAuthModal}
+                className="flex items-center gap-1.5 bg-[#ff642d] hover:bg-[#ad3300] text-white px-3 py-1.5 rounded-xl text-xs font-bold shadow-xs transition-colors"
+              >
+                <span className="material-symbols-outlined text-[16px]">login</span>
+                <span>Masuk WA</span>
+              </button>
+            )}
 
             {/* Quick Switcher to Akasia POS */}
             <a

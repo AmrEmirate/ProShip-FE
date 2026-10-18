@@ -7,28 +7,37 @@ import { proshipApi } from '@/lib/api';
 
 function PelacakanContent() {
   const searchParams = useSearchParams();
-  const initialResi = searchParams.get('resi') || 'PS-882731';
+  const initialResi = searchParams.get('resi') || '';
 
   const [searchQuery, setSearchQuery] = useState(initialResi);
   const [order, setOrder] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  const [hasSearched, setHasSearched] = useState(Boolean(initialResi));
+  const [showDevSimulator, setShowDevSimulator] = useState(false);
   const [simWeight, setSimWeight] = useState<number>(2.5);
   const [webhookFeedback, setWebhookFeedback] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchOrder(initialResi);
+    if (initialResi) {
+      fetchOrder(initialResi);
+    }
   }, [initialResi]);
 
   const fetchOrder = async (resi: string) => {
+    if (!resi.trim()) return;
     setLoading(true);
+    setHasSearched(true);
     try {
-      const res = await proshipApi.getOrderDetail(resi);
+      const res = await proshipApi.getOrderDetail(resi.trim());
       if (res.order) {
         setOrder(res.order);
         if (res.order.actualHubWeight) setSimWeight(res.order.actualHubWeight);
+      } else {
+        setOrder(null);
       }
     } catch (err) {
       console.error(err);
+      setOrder(null);
     } finally {
       setLoading(false);
     }
@@ -79,7 +88,19 @@ function PelacakanContent() {
         </div>
       </div>
 
-      {loading ? (
+      {!hasSearched ? (
+        <div className="bg-white p-10 rounded-xl border border-[#cbd5e1] text-center space-y-3 shadow-xs">
+          <div className="w-12 h-12 rounded-full bg-[#eff4ff] text-[#00183b] flex items-center justify-center mx-auto">
+            <span className="material-symbols-outlined text-[28px]">search_check</span>
+          </div>
+          <h4 className="font-headline font-bold text-sm text-[#00183b]">
+            Lacak Paket &amp; Verifikasi Timbangan HUB
+          </h4>
+          <p className="text-xs text-[#64748b] max-w-md mx-auto">
+            Masukkan nomor Proship Resi (contoh: PS-XXXXXX) atau nomor resi mitra kurir Anda pada kolom pencarian di atas untuk memantau status pengiriman dan pengembalian dana timbangan.
+          </p>
+        </div>
+      ) : loading ? (
         <div className="py-20 text-center text-xs text-[#64748b]">
           <span className="material-symbols-outlined text-[32px] animate-spin text-[#ad3300] block mb-2">
             progress_activity
@@ -88,7 +109,7 @@ function PelacakanContent() {
         </div>
       ) : !order ? (
         <div className="bg-white p-8 rounded-xl border border-[#cbd5e1] text-center text-xs text-[#64748b]">
-          Order tidak ditemukan. Pastikan nomor resi benar.
+          Order [{searchQuery}] tidak ditemukan. Pastikan nomor resi ditulis dengan benar.
         </div>
       ) : (
         <>
@@ -190,41 +211,47 @@ function PelacakanContent() {
               </div>
             </div>
 
-            {/* HUB Webhook Interactive Simulator Tool */}
-            <div className="bg-[#eff4ff] p-4 rounded-xl border border-[#dce9ff] space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#00183b] uppercase flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[18px] text-[#ff642d]">
-                    developer_mode
-                  </span>
-                  Simulator Interaktif Trigger Webhook HUB
-                </span>
-                <span className="text-[10px] bg-white text-[#00183b] px-2 py-0.5 rounded font-mono-code border border-[#cbd5e1]">
-                  Dev Testing Tool
-                </span>
-              </div>
+            {/* HUB Webhook Simulation (Hidden by default in production) */}
+            <div className="pt-2 border-t border-[#f1f5f9]">
+              <button
+                type="button"
+                onClick={() => setShowDevSimulator(!showDevSimulator)}
+                className="text-[11px] text-[#64748b] hover:text-[#00183b] flex items-center gap-1 font-medium"
+              >
+                <span className="material-symbols-outlined text-[14px]">tune</span>
+                <span>{showDevSimulator ? 'Sembunyikan Panel Uji Coba HUB' : 'Opsi Pengujian Audit HUB Ekspedisi'}</span>
+              </button>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="text-xs text-[#475569]">Ubah Berat Aktual HUB (kg):</label>
-                <input
-                  type="number"
-                  step="0.1"
-                  className="w-24 px-2 py-1 border border-[#cbd5e1] rounded bg-white font-mono-code text-xs font-bold text-[#00183b]"
-                  value={simWeight}
-                  onChange={(e) => setSimWeight(parseFloat(e.target.value))}
-                />
-                <button
-                  type="button"
-                  onClick={handleSimulateHubWebhook}
-                  className="bg-[#00183b] hover:bg-[#0f2d59] text-white px-3 py-1 rounded text-xs font-bold transition-all"
-                >
-                  Kirim Webhook Audit HUB
-                </button>
-              </div>
-
-              {webhookFeedback && (
-                <div className="p-2.5 bg-white rounded border border-[#10b981] text-[11px] text-[#065f46]">
-                  {webhookFeedback}
+              {showDevSimulator && (
+                <div className="mt-2 bg-[#eff4ff] p-3 rounded-xl border border-[#dce9ff] space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#00183b] flex items-center gap-1">
+                      <span className="material-symbols-outlined text-[16px] text-[#ff642d]">developer_mode</span>
+                      Uji Verifikasi Selisih Berat Timbangan HUB
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="text-xs text-[#475569]">Berat Aktual HUB (kg):</label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      className="w-20 px-2 py-1 border border-[#cbd5e1] rounded bg-white font-mono-code text-xs font-bold text-[#00183b]"
+                      value={simWeight}
+                      onChange={(e) => setSimWeight(parseFloat(e.target.value))}
+                    />
+                    <button
+                      type="button"
+                      onClick={handleSimulateHubWebhook}
+                      className="bg-[#00183b] hover:bg-[#0f2d59] text-white px-3 py-1 rounded text-xs font-bold transition-all"
+                    >
+                      Kirim Trigger Audit
+                    </button>
+                  </div>
+                  {webhookFeedback && (
+                    <div className="p-2 bg-white rounded border border-[#10b981] text-[11px] text-[#065f46]">
+                      {webhookFeedback}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

@@ -4,20 +4,27 @@ import { Suspense, useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Navbar from '@/components/Navbar';
 import { proshipApi } from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
 
 function AiDisputeContent() {
   const searchParams = useSearchParams();
-  const resiParam = searchParams.get('resi') || 'PS-882731';
+  const resiParam = searchParams.get('resi') || '';
+  const { customer } = useAuth();
 
   const [inputMessage, setInputMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [tickets, setTickets] = useState<any[]>([]);
 
+  const greetingName = customer?.fullName || 'Pelanggan Proship';
+  const initialAiGreeting = `Halo ${greetingName}! Saya Autonomous AI Resolution Agent Proship. Saya siap menangani kendala pengiriman Anda tanpa perlu mengantre ke CS manusia. ${
+    resiParam ? `Sebutkan kendala Anda terkait nomor resi [${resiParam}].` : 'Sebutkan kendala Anda atau ketik nomor Proship Resi (contoh: PS-XXXXXX).'
+  }`;
+
   const [messages, setMessages] = useState<any[]>([
     {
       sender: 'ai',
       time: 'Baru saja',
-      text: `Halo Bpk. Haryanto! Saya Autonomous AI Resolution Agent Proship. Saya siap menangani keluhan pengiriman Anda tanpa perlu mengantre ke CS manusia. Sebutkan kendala Anda atau nomor Proship Resi [${resiParam}].`,
+      text: initialAiGreeting,
     },
   ]);
 
@@ -46,8 +53,8 @@ function AiDisputeContent() {
     try {
       const res = await proshipApi.chatAiDispute({
         message: text,
-        proshipResi: resiParam,
-        customerPhone: '081289001120',
+        proshipResi: resiParam || undefined,
+        customerPhone: customer?.phone || undefined,
         channel: 'WHATSAPP',
       });
 

@@ -5,26 +5,42 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import { proshipApi } from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
 
 function ResiDigitalContent() {
+  const { customer } = useAuth();
   const searchParams = useSearchParams();
-  const resiParam = searchParams.get('resi') || 'PS-882731';
+  const resiParam = searchParams.get('resi') || '';
 
   const [order, setOrder] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    proshipApi
-      .getOrderDetail(resiParam)
-      .then((res) => {
-        if (res.order) setOrder(res.order);
-      })
-      .catch((err) => {
-        console.error(err);
-      })
-      .finally(() => setLoading(false));
-  }, [resiParam]);
+    if (resiParam) {
+      proshipApi
+        .getOrderDetail(resiParam)
+        .then((res) => {
+          if (res.order) setOrder(res.order);
+        })
+        .catch((err) => {
+          console.error(err);
+        })
+        .finally(() => setLoading(false));
+    } else if (customer?.customerId) {
+      proshipApi
+        .getOrders({ customerId: customer.customerId })
+        .then((res) => {
+          if (res.orders && res.orders.length > 0) {
+            setOrder(res.orders[0]);
+          }
+        })
+        .catch((err) => console.error(err))
+        .finally(() => setLoading(false));
+    } else {
+      setLoading(false);
+    }
+  }, [resiParam, customer]);
 
   const handleCopyResi = () => {
     if (order?.proshipResi) {
@@ -34,10 +50,44 @@ function ResiDigitalContent() {
     }
   };
 
-  const pickupCode = order?.pickupCode || 'P7K42';
-  const proshipResi = order?.proshipResi || 'PS-882731';
-  const partnerAwb = order?.partnerAwb || 'JP9912038411';
-  const courierName = order?.courierName || 'J&T Express';
+  if (loading) {
+    return (
+      <div className="py-20 text-center text-xs text-[#64748b]">
+        <span className="material-symbols-outlined text-[32px] animate-spin text-[#ad3300] block mb-2">
+          progress_activity
+        </span>
+        Memuat resi digital...
+      </div>
+    );
+  }
+
+  if (!order) {
+    return (
+      <div className="bg-white rounded-xl border border-[#cbd5e1] p-10 text-center space-y-4 shadow-xs">
+        <div className="w-12 h-12 rounded-full bg-[#eff4ff] text-[#00183b] flex items-center justify-center mx-auto">
+          <span className="material-symbols-outlined text-[28px]">qr_code_scanner</span>
+        </div>
+        <h3 className="font-headline font-bold text-base text-[#00183b]">
+          Belum Ada Resi Pengiriman Terpilih
+        </h3>
+        <p className="text-xs text-[#64748b] max-w-sm mx-auto">
+          Silakan buat order pengiriman baru untuk mendapatkan resi digital, kode pickup spidol kardus, dan pelacakan audit HUB.
+        </p>
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 bg-[#00183b] text-white px-5 py-2.5 rounded-xl text-xs font-bold shadow-md hover:bg-[#0f2d59] transition-all"
+        >
+          <span className="material-symbols-outlined text-[16px]">add_box</span>
+          <span>Buat Pengiriman Baru</span>
+        </Link>
+      </div>
+    );
+  }
+
+  const pickupCode = order.pickupCode;
+  const proshipResi = order.proshipResi;
+  const partnerAwb = order.partnerAwb || 'Dalam Proses Penjemputan';
+  const courierName = order.courierName;
 
   return (
     <div className="flex flex-col space-y-4">

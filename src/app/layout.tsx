@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import './globals.css';
 
+import Providers from '@/components/Providers';
+
 export const metadata: Metadata = {
   title: 'Proship - Digital Shipping & Autonomous AI Logistics Platform',
   description:
@@ -27,7 +29,7 @@ export default function RootLayout({
         />
       </head>
       <body className="antialiased min-h-screen bg-[#f8f9ff] text-[#0b1c30]">
-        {children}
+        <Providers>{children}</Providers>
       </body>
     </html>
   );
